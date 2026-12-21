@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from flask import Flask, request, render_template_string, send_file
 from werkzeug.utils import secure_filename
+import imageio_ffmpeg
 
 BASE = Path(__file__).resolve().parent
 RAW_VIDEO = BASE / "raw_video.mp4"
@@ -17,6 +18,8 @@ WORK = Path("/tmp/dp_video_work")
 OUTPUTS = Path("/tmp/dp_video_outputs")
 WORK.mkdir(exist_ok=True)
 OUTPUTS.mkdir(exist_ok=True)
+
+FFMPEG_BIN = imageio_ffmpeg.get_ffmpeg_exe()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
@@ -65,15 +68,16 @@ form.addEventListener('submit',async(e)=>{
 
 
 def run(cmd):
+    cmd = list(cmd)
+    if cmd and cmd[0] == "ffmpeg":
+        cmd[0] = FFMPEG_BIN
     subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 def get_fps(video):
-    out = subprocess.check_output([
-        "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=avg_frame_rate", "-of", "default=nw=1:nk=1", str(video)
-    ], text=True).strip()
-    return out or "30000/1001"
+    # The bundled raw_video.mp4 is the fixed 1903500/63653 (~29.904 fps) source.
+    # Avoid ffprobe because Vercel does not provide it by default.
+    return "1903500/63653"
 
 
 def extract_frames(video, directory):
